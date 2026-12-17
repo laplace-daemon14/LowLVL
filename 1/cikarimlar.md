@@ -47,6 +47,21 @@
   * **Doğruluk:** %100 Doğru. (C literatürde "Middle-Level Language" olarak geçer.)
 * **Yorumum:** "8b yerine göstermelik mov yazılıyor ama assembly de arkada makine diline mi çevriliyor"
   * **Doğruluk:** %100 Doğru. (Assembler `mov` komutunu birebir `0x8b` makine koduna çevirir.)
+## 6. Linkleme ve Göreceli Atlama (`merhaba.o` -> `merhaba`)
+* **Gözlemim:** `merhaba.o` içinde `e8 00 00 00 00` olan boş `call` adresi, `gcc merhaba.o -o merhaba` ile linklendikten sonra `e8 c1 ff ff ff` (`call 1119 <topla>`) olarak doldu.
+* **Teknik Karşılığı:**
+  * `e8` komutu **Relative Call** (göreceli atlama) demektir.
+  * `c1 ff ff ff` (Little Endian: `0xffffffc1` = `-63` byte) mevcut komut işaretçisinden (`0x1158`) 63 byte geriye atlayarak `<topla>` fonksiyonunun başlangıç adresine (`0x1119`) iner. PIE/ASLR açık olsa bile aradaki mesafe sabit kalır.
+
+## 7. Android (ARM64) Çıktısı (`arm64_ham.s` & `arm64_opt.s`) ve Çapraz Derleme
+* **Yorumum:** "p2align ne demek onu bilmiyorum ama sanırım boşluk, yani diğer fonksiyonu çalıştırmadan önce bir parçası... gerçekten bayağı düştü, 0x1e = 30 ama bellekte 1e diye dizilir."
+  * **Doğruluk:** %100 Doğru.
+    * `.p2align 2` ($2^2 = 4$ byte), ARM64'te her komut 4 byte olduğu için fonksiyon başlangıçlarını 4'ün katı adreslere hizalayan boşluktur.
+    * `str` (Store - RAM'e yaz), `ldr` (Load - RAM'den oku) ve `bl` (Branch with Link - fonksiyon çağrısı) ARM64'ün temel komutlarıdır.
+    * `0x1e` (30), RAM'e 32-bit Little Endian olarak `1e 00 00 00` şeklinde tersten yazılır.
+* **Clang vs. GCC Çapraz Derleme (Cross-Compilation) Farkı:**
+  * **Clang/LLVM:** Multi-target (çoklu hedef) mimarisine sahip olduğu için tek kurulumla `--target=aarch64-linux-android` parametresi verilerek doğrudan ARM64 kodu üretebilir.
+  * **GCC:** Single-target (tek hedef) olduğu için farklı mimarilere derleme yapmak adına ayrı toolchain paketleri (`aarch64-linux-gnu-gcc`) kurmak gerekir.
 
 ---
 **Genel Ortalama:** İlk defa görülen düşük seviye çıktılarda genel doğruluk oranı **~%85** civarında. Eksik kalan kısımlar ağırlıklı olarak linker etiketleri (`.size`, `.addrsig`) ve güvenlik bayrakları (`PIC/PIE`, `uwtable`).
